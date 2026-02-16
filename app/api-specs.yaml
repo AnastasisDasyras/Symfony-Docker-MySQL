@@ -1,0 +1,1376 @@
+openapi: 3.0.3
+info:
+    title: Care Planning API
+    description: >
+        API-first backend for a care planning and reporting platform.
+        Designed to support carers, managers, and administrators.
+    version: 1.0.0
+    contact:
+        name: API Owner
+        email: api@example.com
+
+servers:
+    - url: http://localhost/api/v1
+      description: Local development
+
+tags:
+    - name: Authentication
+    - name: Users
+    - name: Clients
+    - name: Care Plans
+    - name: Notes
+    - name: Notifications
+    - name: Analytics
+
+security:
+    - BearerAuth: []
+
+paths:
+    /auth/login:
+        post:
+            tags: [Authentication]
+            summary: User login
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/LoginRequest"
+            responses:
+                "200":
+                    description: Login successful
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/AuthTokenResponse"
+                "401":
+                    description: Invalid credentials
+
+    /users:
+        post:
+            tags: [Users]
+            summary: Create a new user
+            responses:
+                "201":
+                    description: User created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/User"
+
+    /clients:
+        get:
+            tags: [Clients]
+            summary: List clients
+            parameters:
+                - $ref: "#/components/parameters/Page"
+                - $ref: "#/components/parameters/Limit"
+            responses:
+                "200":
+                    description: Client list
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/PaginatedClients"
+
+        post:
+            tags: [Clients]
+            summary: Create a client
+            responses:
+                "201":
+                    description: Client created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Client"
+
+    /clients/{clientId}/careplans:
+        get:
+            tags: [Care Plans]
+            summary: List care plans for a client
+            parameters:
+                - $ref: "#/components/parameters/ClientId"
+            responses:
+                "200":
+                    description: Care plans list
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/CarePlanList"
+
+        post:
+            tags: [Care Plans]
+            summary: Create care plan for a client
+            parameters:
+                - $ref: "#/components/parameters/ClientId"
+            responses:
+                "201":
+                    description: Care plan created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/CarePlan"
+
+    /careplans/{carePlanId}/notes:
+        post:
+            tags: [Notes]
+            summary: Add a daily note
+            parameters:
+                - $ref: "#/components/parameters/CarePlanId"
+            responses:
+                "201":
+                    description: Note created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Note"
+
+    /notes:
+        get:
+            tags: [Notes]
+            summary: List notes with date filtering
+            parameters:
+                - name: startDate
+                  in: query
+                  schema:
+                      type: string
+                      format: date
+                - name: endDate
+                  in: query
+                  schema:
+                      type: string
+                      format: date
+                - $ref: "#/components/parameters/Page"
+                - $ref: "#/components/parameters/Limit"
+            responses:
+                "200":
+                    description: Notes list
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/PaginatedNotes"
+
+    /notifications:
+        get:
+            tags: [Notifications]
+            summary: List user notifications
+            responses:
+                "200":
+                    description: Notifications list
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/NotificationList"
+
+    /analytics/careplans/summary:
+        get:
+            tags: [Analytics]
+            summary: Care plan completion summary
+            responses:
+                "200":
+                    description: Summary report
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/CarePlanSummary"
+
+components:
+    securitySchemes:
+        BearerAuth:
+            type: http
+            scheme: bearer
+            bearerFormat: JWT
+
+    parameters:
+        ClientId:
+            name: clientId
+            in: path
+            required: true
+            schema:
+                type: integer
+
+        CarePlanId:
+            name: carePlanId
+            in: path
+            required: true
+            schema:
+                type: integer
+
+        Page:
+            name: page
+            in: query
+            schema:
+                type: integer
+                default: 1
+
+        Limit:
+            name: limit
+            in: query
+            schema:
+                type: integer
+                default: 10
+
+    schemas:
+        # ============================================
+        # AUTHENTICATION SCHEMAS
+        # ============================================
+        LoginRequest:
+            type: object
+            required: [email, password]
+            properties:
+                email:
+                    type: string
+                    format: email
+                    example: "carer@example.com"
+                password:
+                    type: string
+                    format: password
+                    minLength: 8
+                    example: "SecurePass123!"
+
+        AuthTokenResponse:
+            type: object
+            required: [accessToken, refreshToken, user]
+            properties:
+                accessToken:
+                    type: string
+                    description: JWT access token (expires in 1 hour)
+                    example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                refreshToken:
+                    type: string
+                    description: JWT refresh token (expires in 30 days)
+                    example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                expiresIn:
+                    type: integer
+                    description: Token expiration time in seconds
+                    example: 3600
+                user:
+                    $ref: "#/components/schemas/User"
+
+        # ============================================
+        # USER ENTITY
+        # ============================================
+        User:
+            type: object
+            required: [id, email, role, firstName, lastName, isActive, createdAt]
+            properties:
+                id:
+                    type: integer
+                    format: int64
+                    description: Unique user identifier
+                    example: 1
+                email:
+                    type: string
+                    format: email
+                    description: User email (unique)
+                    example: "john.doe@example.com"
+                role:
+                    type: string
+                    enum: [CARER, MANAGER, ADMIN]
+                    description: User role determining permissions
+                    example: "CARER"
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: User's first name
+                    example: "John"
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: User's last name
+                    example: "Doe"
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    description: Contact phone number (E.164 format)
+                    example: "+447700900123"
+                    nullable: true
+                isActive:
+                    type: boolean
+                    description: Whether the user account is active
+                    default: true
+                    example: true
+                assignedClients:
+                    type: array
+                    items:
+                        type: integer
+                    description: List of client IDs assigned to this user
+                    example: [1, 2, 3]
+                createdAt:
+                    type: string
+                    format: date-time
+                    description: Account creation timestamp
+                    example: "2025-01-15T10:30:00Z"
+                updatedAt:
+                    type: string
+                    format: date-time
+                    description: Last update timestamp
+                    example: "2025-01-20T14:45:00Z"
+                    nullable: true
+                lastLoginAt:
+                    type: string
+                    format: date-time
+                    description: Last login timestamp
+                    example: "2025-02-16T09:15:00Z"
+                    nullable: true
+
+        UserCreateRequest:
+            type: object
+            required: [email, password, role, firstName, lastName]
+            properties:
+                email:
+                    type: string
+                    format: email
+                    example: "newuser@example.com"
+                password:
+                    type: string
+                    format: password
+                    minLength: 8
+                    description: Must contain uppercase, lowercase, number, and special character
+                    example: "SecurePass123!"
+                role:
+                    type: string
+                    enum: [CARER, MANAGER, ADMIN]
+                    example: "CARER"
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    example: "Jane"
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    example: "Smith"
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    example: "+447700900456"
+                    nullable: true
+                isActive:
+                    type: boolean
+                    default: true
+                    example: true
+
+        UserUpdateRequest:
+            type: object
+            properties:
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    nullable: true
+                isActive:
+                    type: boolean
+
+        # ============================================
+        # CLIENT ENTITY
+        # ============================================
+        Client:
+            type: object
+            required: [id, firstName, lastName, dateOfBirth, address, status, createdAt]
+            properties:
+                id:
+                    type: integer
+                    format: int64
+                    description: Unique client identifier
+                    example: 1
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: Client's first name
+                    example: "Mary"
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: Client's last name
+                    example: "Johnson"
+                dateOfBirth:
+                    type: string
+                    format: date
+                    description: Client's date of birth
+                    example: "1945-03-15"
+                gender:
+                    type: string
+                    enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY]
+                    description: Client's gender
+                    example: "FEMALE"
+                    nullable: true
+                address:
+                    type: object
+                    required: [street, city, postcode, country]
+                    properties:
+                        street:
+                            type: string
+                            example: "123 Care Street"
+                        city:
+                            type: string
+                            example: "London"
+                        postcode:
+                            type: string
+                            example: "SW1A 1AA"
+                        country:
+                            type: string
+                            example: "United Kingdom"
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    description: Client's contact number
+                    example: "+447700900789"
+                    nullable: true
+                emergencyContact:
+                    type: object
+                    description: Emergency contact information
+                    nullable: true
+                    properties:
+                        name:
+                            type: string
+                            example: "Robert Johnson"
+                        relationship:
+                            type: string
+                            example: "Son"
+                        phoneNumber:
+                            type: string
+                            example: "+447700900999"
+                        email:
+                            type: string
+                            format: email
+                            example: "robert.j@example.com"
+                            nullable: true
+                medicalConditions:
+                    type: array
+                    items:
+                        type: string
+                    description: List of medical conditions
+                    example: ["Diabetes Type 2", "Hypertension"]
+                allergies:
+                    type: array
+                    items:
+                        type: string
+                    description: List of allergies
+                    example: ["Penicillin", "Peanuts"]
+                medications:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            name:
+                                type: string
+                                example: "Metformin"
+                            dosage:
+                                type: string
+                                example: "500mg"
+                            frequency:
+                                type: string
+                                example: "Twice daily"
+                    description: Current medications
+                status:
+                    type: string
+                    enum: [ACTIVE, INACTIVE, DISCHARGED]
+                    description: Client care status
+                    default: ACTIVE
+                    example: "ACTIVE"
+                assignedCarers:
+                    type: array
+                    items:
+                        type: integer
+                    description: List of user IDs assigned to this client
+                    example: [1, 2]
+                notes:
+                    type: string
+                    description: General notes about the client
+                    maxLength: 2000
+                    example: "Prefers morning visits. Requires assistance with medication."
+                    nullable: true
+                createdAt:
+                    type: string
+                    format: date-time
+                    description: Record creation timestamp
+                    example: "2025-01-10T08:00:00Z"
+                updatedAt:
+                    type: string
+                    format: date-time
+                    description: Last update timestamp
+                    example: "2025-02-01T10:30:00Z"
+                    nullable: true
+
+        ClientCreateRequest:
+            type: object
+            required: [firstName, lastName, dateOfBirth, address]
+            properties:
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                dateOfBirth:
+                    type: string
+                    format: date
+                gender:
+                    type: string
+                    enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY]
+                    nullable: true
+                address:
+                    type: object
+                    required: [street, city, postcode, country]
+                    properties:
+                        street:
+                            type: string
+                        city:
+                            type: string
+                        postcode:
+                            type: string
+                        country:
+                            type: string
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    nullable: true
+                emergencyContact:
+                    type: object
+                    nullable: true
+                    properties:
+                        name:
+                            type: string
+                        relationship:
+                            type: string
+                        phoneNumber:
+                            type: string
+                        email:
+                            type: string
+                            format: email
+                            nullable: true
+                medicalConditions:
+                    type: array
+                    items:
+                        type: string
+                    default: []
+                allergies:
+                    type: array
+                    items:
+                        type: string
+                    default: []
+                medications:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            name:
+                                type: string
+                            dosage:
+                                type: string
+                            frequency:
+                                type: string
+                    default: []
+                notes:
+                    type: string
+                    maxLength: 2000
+                    nullable: true
+
+        ClientUpdateRequest:
+            type: object
+            properties:
+                firstName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                lastName:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                dateOfBirth:
+                    type: string
+                    format: date
+                gender:
+                    type: string
+                    enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY]
+                    nullable: true
+                address:
+                    type: object
+                    properties:
+                        street:
+                            type: string
+                        city:
+                            type: string
+                        postcode:
+                            type: string
+                        country:
+                            type: string
+                phoneNumber:
+                    type: string
+                    pattern: '^\+?[1-9]\d{1,14}$'
+                    nullable: true
+                emergencyContact:
+                    type: object
+                    nullable: true
+                    properties:
+                        name:
+                            type: string
+                        relationship:
+                            type: string
+                        phoneNumber:
+                            type: string
+                        email:
+                            type: string
+                            format: email
+                            nullable: true
+                medicalConditions:
+                    type: array
+                    items:
+                        type: string
+                allergies:
+                    type: array
+                    items:
+                        type: string
+                medications:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            name:
+                                type: string
+                            dosage:
+                                type: string
+                            frequency:
+                                type: string
+                status:
+                    type: string
+                    enum: [ACTIVE, INACTIVE, DISCHARGED]
+                notes:
+                    type: string
+                    maxLength: 2000
+                    nullable: true
+
+        # ============================================
+        # CARE PLAN ENTITY
+        # ============================================
+        CarePlan:
+            type: object
+            required: [id, clientId, title, startDate, status, createdBy, createdAt]
+            properties:
+                id:
+                    type: integer
+                    format: int64
+                    description: Unique care plan identifier
+                    example: 1
+                clientId:
+                    type: integer
+                    format: int64
+                    description: Associated client ID
+                    example: 1
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: Care plan title/summary
+                    example: "Personal Care and Medication Support"
+                description:
+                    type: string
+                    maxLength: 2000
+                    description: Detailed description of care plan
+                    example: "Daily support for personal hygiene, meal preparation, and medication management."
+                    nullable: true
+                goals:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            id:
+                                type: integer
+                                example: 1
+                            description:
+                                type: string
+                                example: "Maintain independence with daily activities"
+                            targetDate:
+                                type: string
+                                format: date
+                                example: "2025-06-30"
+                                nullable: true
+                            status:
+                                type: string
+                                enum: [NOT_STARTED, IN_PROGRESS, ACHIEVED, DISCONTINUED]
+                                example: "IN_PROGRESS"
+                    description: Care goals and objectives
+                tasks:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            id:
+                                type: integer
+                                example: 1
+                            title:
+                                type: string
+                                example: "Morning medication"
+                            description:
+                                type: string
+                                example: "Administer prescribed medications with breakfast"
+                                nullable: true
+                            frequency:
+                                type: string
+                                enum: [DAILY, WEEKLY, MONTHLY, CUSTOM]
+                                example: "DAILY"
+                            scheduledTime:
+                                type: string
+                                pattern: '^([0-1][0-9]|2[0-3]):[0-5][0-9]$'
+                                example: "08:00"
+                                nullable: true
+                            priority:
+                                type: string
+                                enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                                example: "HIGH"
+                            isCompleted:
+                                type: boolean
+                                example: false
+                    description: Care tasks to be performed
+                startDate:
+                    type: string
+                    format: date
+                    description: Care plan start date
+                    example: "2025-01-15"
+                endDate:
+                    type: string
+                    format: date
+                    description: Care plan end date (null for ongoing)
+                    example: "2025-12-31"
+                    nullable: true
+                status:
+                    type: string
+                    enum: [DRAFT, ACTIVE, COMPLETED, CANCELLED, ON_HOLD]
+                    description: Current status of care plan
+                    default: DRAFT
+                    example: "ACTIVE"
+                reviewDate:
+                    type: string
+                    format: date
+                    description: Next scheduled review date
+                    example: "2025-03-15"
+                    nullable: true
+                createdBy:
+                    type: integer
+                    description: User ID who created the plan
+                    example: 2
+                approvedBy:
+                    type: integer
+                    description: Manager/Admin who approved the plan
+                    example: 3
+                    nullable: true
+                approvedAt:
+                    type: string
+                    format: date-time
+                    description: Approval timestamp
+                    example: "2025-01-16T14:30:00Z"
+                    nullable: true
+                createdAt:
+                    type: string
+                    format: date-time
+                    description: Creation timestamp
+                    example: "2025-01-15T10:00:00Z"
+                updatedAt:
+                    type: string
+                    format: date-time
+                    description: Last update timestamp
+                    example: "2025-02-01T09:00:00Z"
+                    nullable: true
+
+        CarePlanCreateRequest:
+            type: object
+            required: [clientId, title, startDate, tasks]
+            properties:
+                clientId:
+                    type: integer
+                    format: int64
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                description:
+                    type: string
+                    maxLength: 2000
+                    nullable: true
+                goals:
+                    type: array
+                    items:
+                        type: object
+                        required: [description]
+                        properties:
+                            description:
+                                type: string
+                            targetDate:
+                                type: string
+                                format: date
+                                nullable: true
+                            status:
+                                type: string
+                                enum: [NOT_STARTED, IN_PROGRESS, ACHIEVED, DISCONTINUED]
+                                default: NOT_STARTED
+                    default: []
+                tasks:
+                    type: array
+                    items:
+                        type: object
+                        required: [title, frequency]
+                        properties:
+                            title:
+                                type: string
+                            description:
+                                type: string
+                                nullable: true
+                            frequency:
+                                type: string
+                                enum: [DAILY, WEEKLY, MONTHLY, CUSTOM]
+                            scheduledTime:
+                                type: string
+                                pattern: '^([0-1][0-9]|2[0-3]):[0-5][0-9]$'
+                                nullable: true
+                            priority:
+                                type: string
+                                enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                                default: MEDIUM
+                startDate:
+                    type: string
+                    format: date
+                endDate:
+                    type: string
+                    format: date
+                    nullable: true
+                reviewDate:
+                    type: string
+                    format: date
+                    nullable: true
+
+        CarePlanUpdateRequest:
+            type: object
+            properties:
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                description:
+                    type: string
+                    maxLength: 2000
+                    nullable: true
+                goals:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            id:
+                                type: integer
+                                nullable: true
+                            description:
+                                type: string
+                            targetDate:
+                                type: string
+                                format: date
+                                nullable: true
+                            status:
+                                type: string
+                                enum: [NOT_STARTED, IN_PROGRESS, ACHIEVED, DISCONTINUED]
+                tasks:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            id:
+                                type: integer
+                                nullable: true
+                            title:
+                                type: string
+                            description:
+                                type: string
+                                nullable: true
+                            frequency:
+                                type: string
+                                enum: [DAILY, WEEKLY, MONTHLY, CUSTOM]
+                            scheduledTime:
+                                type: string
+                                pattern: '^([0-1][0-9]|2[0-3]):[0-5][0-9]$'
+                                nullable: true
+                            priority:
+                                type: string
+                                enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                            isCompleted:
+                                type: boolean
+                status:
+                    type: string
+                    enum: [DRAFT, ACTIVE, COMPLETED, CANCELLED, ON_HOLD]
+                endDate:
+                    type: string
+                    format: date
+                    nullable: true
+                reviewDate:
+                    type: string
+                    format: date
+                    nullable: true
+
+        CarePlanList:
+            type: array
+            items:
+                $ref: "#/components/schemas/CarePlan"
+
+        # ============================================
+        # DAILY NOTE ENTITY
+        # ============================================
+        DailyNote:
+            type: object
+            required: [id, carePlanId, createdBy, content, noteDate, createdAt]
+            properties:
+                id:
+                    type: integer
+                    format: int64
+                    description: Unique note identifier
+                    example: 1
+                carePlanId:
+                    type: integer
+                    format: int64
+                    description: Associated care plan ID
+                    example: 1
+                taskId:
+                    type: integer
+                    description: Specific task this note relates to (optional)
+                    example: 1
+                    nullable: true
+                createdBy:
+                    type: integer
+                    description: User ID who created the note
+                    example: 1
+                noteDate:
+                    type: string
+                    format: date
+                    description: Date this note relates to
+                    example: "2025-02-16"
+                noteTime:
+                    type: string
+                    pattern: '^([0-1][0-9]|2[0-3]):[0-5][0-9]$'
+                    description: Time this note relates to
+                    example: "14:30"
+                    nullable: true
+                content:
+                    type: string
+                    minLength: 1
+                    maxLength: 5000
+                    description: Note content
+                    example: "Medication administered successfully. Client was alert and cooperative. No adverse reactions observed."
+                noteType:
+                    type: string
+                    enum: [GENERAL, MEDICATION, PERSONAL_CARE, MEAL, INCIDENT, OBSERVATION, SOCIAL]
+                    description: Category of note
+                    default: GENERAL
+                    example: "MEDICATION"
+                moodRating:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+                    description: Client mood rating (1=Very Poor, 5=Excellent)
+                    example: 4
+                    nullable: true
+                healthConcerns:
+                    type: array
+                    items:
+                        type: string
+                    description: Any health concerns noted
+                    example: ["Slight cough observed"]
+                    default: []
+                attachments:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            id:
+                                type: integer
+                            filename:
+                                type: string
+                            url:
+                                type: string
+                            uploadedAt:
+                                type: string
+                                format: date-time
+                    description: Attached files/photos
+                    default: []
+                isIncident:
+                    type: boolean
+                    description: Flags this as an incident report
+                    default: false
+                    example: false
+                flaggedForReview:
+                    type: boolean
+                    description: Requires manager review
+                    default: false
+                    example: false
+                reviewedBy:
+                    type: integer
+                    description: Manager who reviewed this note
+                    nullable: true
+                    example: null
+                reviewedAt:
+                    type: string
+                    format: date-time
+                    description: Review timestamp
+                    nullable: true
+                    example: null
+                createdAt:
+                    type: string
+                    format: date-time
+                    description: Note creation timestamp
+                    example: "2025-02-16T14:35:00Z"
+                updatedAt:
+                    type: string
+                    format: date-time
+                    description: Last update timestamp
+                    nullable: true
+                    example: null
+
+        DailyNoteCreateRequest:
+            type: object
+            required: [carePlanId, content, noteDate]
+            properties:
+                carePlanId:
+                    type: integer
+                    format: int64
+                taskId:
+                    type: integer
+                    nullable: true
+                noteDate:
+                    type: string
+                    format: date
+                noteTime:
+                    type: string
+                    pattern: '^([0-1][0-9]|2[0-3]):[0-5][0-9]$'
+                    nullable: true
+                content:
+                    type: string
+                    minLength: 1
+                    maxLength: 5000
+                noteType:
+                    type: string
+                    enum: [GENERAL, MEDICATION, PERSONAL_CARE, MEAL, INCIDENT, OBSERVATION, SOCIAL]
+                    default: GENERAL
+                moodRating:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+                    nullable: true
+                healthConcerns:
+                    type: array
+                    items:
+                        type: string
+                    default: []
+                isIncident:
+                    type: boolean
+                    default: false
+                flaggedForReview:
+                    type: boolean
+                    default: false
+
+        DailyNoteUpdateRequest:
+            type: object
+            properties:
+                content:
+                    type: string
+                    minLength: 1
+                    maxLength: 5000
+                noteType:
+                    type: string
+                    enum: [GENERAL, MEDICATION, PERSONAL_CARE, MEAL, INCIDENT, OBSERVATION, SOCIAL]
+                moodRating:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+                    nullable: true
+                healthConcerns:
+                    type: array
+                    items:
+                        type: string
+                flaggedForReview:
+                    type: boolean
+
+        # Alias for backward compatibility
+        Note:
+            $ref: "#/components/schemas/DailyNote"
+
+        # ============================================
+        # NOTIFICATION ENTITY
+        # ============================================
+        Notification:
+            type: object
+            required: [id, userId, type, message, isRead, createdAt]
+            properties:
+                id:
+                    type: integer
+                    format: int64
+                    description: Unique notification identifier
+                    example: 1
+                userId:
+                    type: integer
+                    description: Target user ID
+                    example: 1
+                type:
+                    type: string
+                    enum: [TASK_OVERDUE, TASK_REMINDER, PLAN_REVIEW_DUE, INCIDENT_FLAGGED, SYSTEM_ALERT, MESSAGE]
+                    description: Notification category
+                    example: "TASK_REMINDER"
+                priority:
+                    type: string
+                    enum: [LOW, MEDIUM, HIGH, URGENT]
+                    description: Notification priority
+                    default: MEDIUM
+                    example: "MEDIUM"
+                title:
+                    type: string
+                    maxLength: 200
+                    description: Notification title
+                    example: "Morning Medication Due"
+                message:
+                    type: string
+                    maxLength: 1000
+                    description: Notification message
+                    example: "Morning medication for Mary Johnson is due at 08:00"
+                relatedEntity:
+                    type: object
+                    description: Reference to related entity
+                    nullable: true
+                    properties:
+                        type:
+                            type: string
+                            enum: [CLIENT, CARE_PLAN, TASK, NOTE]
+                            example: "TASK"
+                        id:
+                            type: integer
+                            example: 1
+                actionUrl:
+                    type: string
+                    description: Deep link to relevant screen
+                    example: "/careplans/1/tasks/1"
+                    nullable: true
+                isRead:
+                    type: boolean
+                    description: Read status
+                    default: false
+                    example: false
+                readAt:
+                    type: string
+                    format: date-time
+                    description: Read timestamp
+                    nullable: true
+                    example: null
+                scheduledFor:
+                    type: string
+                    format: date-time
+                    description: When to deliver this notification
+                    nullable: true
+                    example: "2025-02-16T07:45:00Z"
+                expiresAt:
+                    type: string
+                    format: date-time
+                    description: When this notification expires
+                    nullable: true
+                    example: "2025-02-17T08:00:00Z"
+                createdAt:
+                    type: string
+                    format: date-time
+                    description: Creation timestamp
+                    example: "2025-02-16T07:00:00Z"
+
+        NotificationCreateRequest:
+            type: object
+            required: [userId, type, message]
+            properties:
+                userId:
+                    type: integer
+                type:
+                    type: string
+                    enum: [TASK_OVERDUE, TASK_REMINDER, PLAN_REVIEW_DUE, INCIDENT_FLAGGED, SYSTEM_ALERT, MESSAGE]
+                priority:
+                    type: string
+                    enum: [LOW, MEDIUM, HIGH, URGENT]
+                    default: MEDIUM
+                title:
+                    type: string
+                    maxLength: 200
+                message:
+                    type: string
+                    maxLength: 1000
+                relatedEntity:
+                    type: object
+                    nullable: true
+                    properties:
+                        type:
+                            type: string
+                            enum: [CLIENT, CARE_PLAN, TASK, NOTE]
+                        id:
+                            type: integer
+                actionUrl:
+                    type: string
+                    nullable: true
+                scheduledFor:
+                    type: string
+                    format: date-time
+                    nullable: true
+                expiresAt:
+                    type: string
+                    format: date-time
+                    nullable: true
+
+        NotificationList:
+            type: array
+            items:
+                $ref: "#/components/schemas/Notification"
+
+        # ============================================
+        # PAGINATION & RESPONSE WRAPPERS
+        # ============================================
+        PaginatedClients:
+            type: object
+            required: [data, meta]
+            properties:
+                data:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/Client"
+                meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                        page:
+                            type: integer
+                            description: Current page number
+                            example: 1
+                        limit:
+                            type: integer
+                            description: Items per page
+                            example: 10
+                        total:
+                            type: integer
+                            description: Total number of items
+                            example: 45
+                        totalPages:
+                            type: integer
+                            description: Total number of pages
+                            example: 5
+
+        PaginatedNotes:
+            type: object
+            required: [data, meta]
+            properties:
+                data:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/DailyNote"
+                meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                        page:
+                            type: integer
+                            example: 1
+                        limit:
+                            type: integer
+                            example: 10
+                        total:
+                            type: integer
+                            example: 120
+                        totalPages:
+                            type: integer
+                            example: 12
+
+        # ============================================
+        # ANALYTICS & REPORTING
+        # ============================================
+        CarePlanSummary:
+            type: object
+            required: [carePlanId, totalTasks, completedTasks, pendingTasks, overdueTasks]
+            properties:
+                carePlanId:
+                    type: integer
+                    example: 1
+                clientId:
+                    type: integer
+                    example: 1
+                clientName:
+                    type: string
+                    example: "Mary Johnson"
+                totalTasks:
+                    type: integer
+                    description: Total number of tasks
+                    example: 15
+                completedTasks:
+                    type: integer
+                    description: Number of completed tasks
+                    example: 10
+                pendingTasks:
+                    type: integer
+                    description: Number of pending tasks
+                    example: 3
+                overdueTasks:
+                    type: integer
+                    description: Number of overdue tasks
+                    example: 2
+                completionRate:
+                    type: number
+                    format: float
+                    description: Completion percentage
+                    example: 66.67
+                lastNoteDate:
+                    type: string
+                    format: date
+                    description: Date of last note entry
+                    example: "2025-02-15"
+                    nullable: true
+                nextReviewDate:
+                    type: string
+                    format: date
+                    description: Next scheduled review
+                    example: "2025-03-15"
+                    nullable: true
+
+        # ============================================
+        # ERROR RESPONSES
+        # ============================================
+        ErrorResponse:
+            type: object
+            required: [error, message]
+            properties:
+                error:
+                    type: string
+                    description: Error type
+                    example: "VALIDATION_ERROR"
+                message:
+                    type: string
+                    description: Human-readable error message
+                    example: "Invalid request parameters"
+                details:
+                    type: array
+                    items:
+                        type: object
+                        properties:
+                            field:
+                                type: string
+                                example: "email"
+                            message:
+                                type: string
+                                example: "Email format is invalid"
+                    description: Field-specific validation errors
+                timestamp:
+                    type: string
+                    format: date-time
+                    example: "2025-02-16T10:30:00Z"
+                path:
+                    type: string
+                    description: Request path that caused the error
+                    example: "/api/v1/users"

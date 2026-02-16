@@ -18,6 +18,13 @@ RUN apt-get update && apt-get install -y \
         gd \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Install Xdebug
+RUN pecl install xdebug-3.4.0 \
+    && docker-php-ext-enable xdebug
+
+# Copy Xdebug configuration
+COPY docker/php/xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
